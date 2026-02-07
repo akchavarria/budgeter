@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if transaction else 'Add' }} Transaction - Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>{{ 'Edit' if transaction else 'Add' }} Transaction</h1>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <form method="post"
+              action="{% if transaction %}{{ url_for('transactions.edit', txn_id=transaction['id']) }}{% else %}{{ url_for('transactions.add') }}{% endif %}">
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="date">Date</label>
+                    <input type="date" id="date" name="date" class="form-control"
+                           value="{{ transaction['date'] if transaction else '' }}" required>
+                </div>
+                <div class="form-group">
+                    <label for="amount">Amount ($)</label>
+                    <input type="number" id="amount" name="amount" class="form-control"
+                           step="0.01" min="0"
+                           value="{{ '%.2f'|format(transaction['amount'] / 100) if transaction else '' }}" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Description</label>
+                <input type="text" id="description" name="description" class="form-control"
+                       value="{{ transaction['description'] if transaction else '' }}" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="category_id">Category</label>
+                    <select id="category_id" name="category_id" class="form-control">
+                        <option value="">-- Select --</option>
+                        {% for c in categories %}
+                        <option value="{{ c['id'] }}"
+                                {% if transaction and transaction['category_id'] == c['id'] %}selected{% endif %}>
+                            {{ c['major_name'] }} &rsaquo; {{ c['name'] }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="budget_owner">Budget Owner</label>
+                    <select id="budget_owner" name="budget_owner" class="form-control">
+                        <option value="joint" {% if transaction and transaction['budget_owner'] == 'joint' %}selected{% endif %}>Joint</option>
+                        <option value="personal" {% if transaction and transaction['budget_owner'] == 'personal' %}selected{% endif %}>Personal</option>
+                        <option value="partner" {% if transaction and transaction['budget_owner'] == 'partner' %}selected{% endif %}>Partner</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="notes">Notes</label>
+                <input type="text" id="notes" name="notes" class="form-control"
+                       value="{{ transaction['notes'] if transaction and transaction['notes'] else '' }}">
+            </div>
+
+            <div class="d-flex gap-1">
+                <button type="submit" class="btn btn-primary">
+                    {{ 'Update' if transaction else 'Add' }} Transaction
+                </button>
+                <a href="{{ url_for('transactions.list_transactions') }}" class="btn btn-outline">Cancel</a>
+                {% if transaction %}
+                <form method="post" action="{{ url_for('transactions.delete', txn_id=transaction['id']) }}"
+                      style="display:inline; margin-left: auto;">
+                    <button type="submit" class="btn btn-danger"
+                            onclick="return confirm('Delete this transaction?')">Delete</button>
+                </form>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

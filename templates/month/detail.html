@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}{% if month %}{{ month['month'] }}{% else %}Months{% endif %} - Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>{% if month %}{{ month['month'] }}{% else %}Budget Months{% endif %}</h1>
+    <a href="{{ url_for('months.setup') }}" class="btn btn-primary">New Month</a>
+</div>
+
+{% if months %}
+<div class="card mb-2">
+    <div class="card-header">All Months</div>
+    <div class="card-body">
+        <table>
+            <thead>
+                <tr>
+                    <th>Month</th>
+                    <th class="text-right">Budget</th>
+                    <th class="text-right">My Income</th>
+                    <th class="text-right">Partner Income</th>
+                    <th class="text-right">Partner Share</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in months %}
+                <tr>
+                    <td><a href="{{ url_for('months.detail', month_id=m['id']) }}">{{ m['month'] }}</a></td>
+                    <td class="text-right amount">${{ "%.2f"|format(m['total_budget'] / 100) }}</td>
+                    <td class="text-right">${{ "%.2f"|format(m['my_income'] / 100) }}</td>
+                    <td class="text-right">${{ "%.2f"|format(m['partner_income'] / 100) }}</td>
+                    <td class="text-right">${{ "%.2f"|format(m['partner_contribution'] / 100) }}</td>
+                    <td><span class="badge badge-{{ m['status'] }}">{{ m['status'] }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+{% if month %}
+<!-- Week Breakdown -->
+<div class="card mb-2">
+    <div class="card-header">Weekly Breakdown</div>
+    <div class="card-body">
+        {% if weeks %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Week</th>
+                    <th>Dates</th>
+                    <th class="text-center">Days</th>
+                    <th class="text-right">Budget</th>
+                    <th class="text-right">Actual</th>
+                    <th class="text-right">Surplus/Deficit</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for week in weeks %}
+                <tr>
+                    <td><a href="{{ url_for('weeks.detail', week_id=week['id']) }}">Week {{ week['week_number'] }}</a></td>
+                    <td>{{ week['start_date'] }} &ndash; {{ week['end_date'] }}</td>
+                    <td class="text-center">{{ week['num_days'] }}</td>
+                    <td class="text-right amount">${{ "%.2f"|format(week['budget_amount'] / 100) }}</td>
+                    <td class="text-right amount">${{ "%.2f"|format(week['actual_amount'] / 100) }}</td>
+                    <td class="text-right amount {% if week['surplus_deficit'] >= 0 %}negative{% else %}positive{% endif %}">
+                        {% if week['status'] == 'closed' %}
+                            {% if week['surplus_deficit'] >= 0 %}+{% endif %}${{ "%.2f"|format(week['surplus_deficit'] / 100) }}
+                        {% else %}
+                            &mdash;
+                        {% endif %}
+                    </td>
+                    <td><span class="badge badge-{{ week['status'] }}">{{ week['status'] }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <p>No weeks generated for this month.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Category Breakdown -->
+{% if categories %}
+<div class="card">
+    <div class="card-header">Spending by Category</div>
+    <div class="card-body">
+        <table>
+            <thead>
+                <tr>
+                    <th>Major Category</th>
+                    <th>Category</th>
+                    <th class="text-right">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cat in categories %}
+                <tr>
+                    <td class="text-muted">{{ cat['major_name'] }}</td>
+                    <td>{{ cat['category_name'] }}</td>
+                    <td class="text-right amount">${{ "%.2f"|format(cat['total'] / 100) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

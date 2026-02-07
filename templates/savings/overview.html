@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Savings - Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Savings Buckets</h1>
+</div>
+
+<!-- Add Bucket Form -->
+<div class="card mb-2" x-data="{ open: false }">
+    <div class="card-header" @click="open = !open" style="cursor: pointer">
+        Add New Bucket
+        <span x-text="open ? '−' : '+'"></span>
+    </div>
+    <div class="card-body" x-show="open" x-cloak>
+        <form method="post" action="{{ url_for('savings.add_bucket') }}">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="name">Bucket Name</label>
+                    <input type="text" id="name" name="name" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="target_amount">Target Amount ($, optional)</label>
+                    <input type="number" id="target_amount" name="target_amount" class="form-control" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label for="planned_monthly">Planned Monthly ($)</label>
+                    <input type="number" id="planned_monthly" name="planned_monthly" class="form-control" step="0.01" value="0">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Create Bucket</button>
+        </form>
+    </div>
+</div>
+
+<!-- Buckets -->
+{% if buckets %}
+<div class="grid-3">
+    {% for bucket in buckets %}
+    <div class="card">
+        <div class="card-header">
+            <a href="{{ url_for('savings.bucket_detail', bucket_id=bucket['id']) }}">{{ bucket['name'] }}</a>
+        </div>
+        <div class="card-body">
+            <div class="mb-1">
+                <div class="text-muted" style="font-size: 0.8rem;">Balance</div>
+                <div style="font-size: 1.3rem; font-weight: 700;">${{ "%.2f"|format(bucket['balance'] / 100) }}</div>
+            </div>
+            {% if bucket['target_amount'] %}
+            <div class="mb-1">
+                <div class="text-muted" style="font-size: 0.8rem;">Target</div>
+                <div>${{ "%.2f"|format(bucket['target_amount'] / 100) }}</div>
+                {% set pct = (bucket['balance'] / bucket['target_amount'] * 100) if bucket['target_amount'] > 0 else 0 %}
+                <div style="background: #e9ecef; border-radius: 4px; height: 6px; margin-top: 4px;">
+                    <div style="background: var(--success); border-radius: 4px; height: 100%; width: {{ [pct, 100] | min }}%;"></div>
+                </div>
+            </div>
+            {% endif %}
+            <div class="text-muted" style="font-size: 0.8rem;">
+                Planned: ${{ "%.2f"|format(bucket['planned_monthly'] / 100) }}/mo
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <h3>No savings buckets</h3>
+    <p>Create savings buckets to track specific goals.</p>
+</div>
+{% endif %}
+{% endblock %}

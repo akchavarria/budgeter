@@ -1,0 +1,26 @@
+{% if matches %}
+<div class="card mb-1">
+    <div class="card-header">Suggested Bill Matches</div>
+    <div class="card-body">
+        {% for match in matches %}
+        <div class="d-flex justify-between align-center mb-1" style="padding: 0.5rem; background: #f8f9fa; border-radius: 4px;">
+            <div>
+                <strong>{{ match['bill']['bill_name'] }}</strong>
+                <span class="text-muted">
+                    &mdash; Expected ${{ "%.2f"|format(match['bill']['expected_amount'] / 100) }}
+                    on {{ match['bill']['expected_date'] }}
+                </span>
+            </div>
+            <div class="d-flex gap-1 align-center">
+                <span class="badge badge-active">{{ match['score'] }}% match</span>
+                <form method="post" action="{{ url_for('bills.confirm_match') }}" style="display:inline">
+                    <input type="hidden" name="transaction_id" value="{{ transaction_id }}">
+                    <input type="hidden" name="expected_bill_id" value="{{ match['bill']['id'] }}">
+                    <button type="submit" class="btn btn-sm btn-success">Confirm</button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}

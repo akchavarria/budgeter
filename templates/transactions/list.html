@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Transactions - Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Transactions</h1>
+    <a href="{{ url_for('transactions.add') }}" class="btn btn-primary">Add Transaction</a>
+</div>
+
+<!-- Filters -->
+<div class="card mb-2">
+    <div class="card-body">
+        <form method="get" class="form-inline">
+            <div class="form-group">
+                <label>Month</label>
+                <select name="month_id" class="form-control">
+                    <option value="">All months</option>
+                    {% for m in months %}
+                    <option value="{{ m['id'] }}" {% if filters.get('month_id') == m['id']|string %}selected{% endif %}>
+                        {{ m['month'] }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Category</label>
+                <select name="category_id" class="form-control">
+                    <option value="">All categories</option>
+                    {% for c in categories %}
+                    <option value="{{ c['id'] }}" {% if filters.get('category_id') == c['id']|string %}selected{% endif %}>
+                        {{ c['major_name'] }} &rsaquo; {{ c['name'] }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Owner</label>
+                <select name="owner" class="form-control">
+                    <option value="">All</option>
+                    <option value="joint" {% if filters.get('owner') == 'joint' %}selected{% endif %}>Joint</option>
+                    <option value="personal" {% if filters.get('owner') == 'personal' %}selected{% endif %}>Personal</option>
+                    <option value="partner" {% if filters.get('owner') == 'partner' %}selected{% endif %}>Partner</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>&nbsp;</label>
+                <button type="submit" class="btn btn-outline">Filter</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Transaction Table -->
+<div class="card">
+    <div class="card-body">
+        {% if transactions %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Description</th>
+                        <th>Category</th>
+                        <th class="text-right">Amount</th>
+                        <th>Owner</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for txn in transactions %}
+                    <tr>
+                        <td>{{ txn['date'] }}</td>
+                        <td>{{ txn['description'] }}</td>
+                        <td class="text-muted">{{ txn['category_name'] or 'Uncategorized' }}</td>
+                        <td class="text-right amount">${{ "%.2f"|format(txn['amount'] / 100) }}</td>
+                        <td><span class="badge badge-active">{{ txn['budget_owner'] }}</span></td>
+                        <td>
+                            <a href="{{ url_for('transactions.edit', txn_id=txn['id']) }}" class="btn btn-sm btn-outline">Edit</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <h3>No transactions found</h3>
+            <p>Add transactions manually or import from a CSV file.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

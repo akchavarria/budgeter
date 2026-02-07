@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ bucket['name'] }} - Savings - Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><a href="{{ url_for('savings.overview') }}">Savings</a> &rsaquo; {{ bucket['name'] }}</h1>
+</div>
+
+<div class="pot-bar mb-2">
+    <div class="pot-item">
+        <div class="pot-label">Balance</div>
+        <div class="pot-value surplus">${{ "%.2f"|format(balance / 100) }}</div>
+    </div>
+    {% if bucket['target_amount'] %}
+    <div class="pot-item">
+        <div class="pot-label">Target</div>
+        <div class="pot-value neutral">${{ "%.2f"|format(bucket['target_amount'] / 100) }}</div>
+    </div>
+    <div class="pot-item">
+        <div class="pot-label">Remaining</div>
+        <div class="pot-value {% if bucket['target_amount'] - balance <= 0 %}surplus{% else %}neutral{% endif %}">
+            ${{ "%.2f"|format((bucket['target_amount'] - balance) / 100) }}
+        </div>
+    </div>
+    {% endif %}
+    <div class="pot-item">
+        <div class="pot-label">Planned/Mo</div>
+        <div class="pot-value neutral">${{ "%.2f"|format(bucket['planned_monthly'] / 100) }}</div>
+    </div>
+</div>
+
+<!-- Contribution History -->
+<div class="card">
+    <div class="card-header">Contribution History</div>
+    <div class="card-body">
+        {% if entries %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Month</th>
+                    <th class="text-right">Planned</th>
+                    <th class="text-right">Actual</th>
+                    <th>Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in entries %}
+                <tr>
+                    <td>{{ entry['month'] }}</td>
+                    <td class="text-right">${{ "%.2f"|format(entry['planned_amount'] / 100) }}</td>
+                    <td class="text-right amount">${{ "%.2f"|format(entry['actual_amount'] / 100) }}</td>
+                    <td class="text-muted">{{ entry['notes'] or '' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">
+            <p>No contributions yet.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Budget Tracker{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/vendor/htmx.min.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/vendor/alpine.min.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body>
+    <div class="app-container">
+        <nav class="sidebar">
+            <div class="sidebar-brand">Budget Tracker</div>
+            <ul class="sidebar-nav">
+                <li><a href="{{ url_for('dashboard.index') }}" class="{% if request.endpoint == 'dashboard.index' %}active{% endif %}">Dashboard</a></li>
+
+                <li><span class="sidebar-section">Budget</span></li>
+                <li><a href="{{ url_for('months.list_months') }}" class="{% if request.blueprint == 'months' %}active{% endif %}">Months</a></li>
+                <li><a href="{{ url_for('transactions.list_transactions') }}" class="{% if request.blueprint == 'transactions' %}active{% endif %}">Transactions</a></li>
+                <li><a href="{{ url_for('csv_import.upload') }}" class="{% if request.blueprint == 'csv_import' %}active{% endif %}">CSV Import</a></li>
+
+                <li><span class="sidebar-section">Planning</span></li>
+                <li><a href="{{ url_for('bills.schedules') }}" class="{% if request.blueprint == 'bills' %}active{% endif %}">Bill Schedules</a></li>
+                <li><a href="{{ url_for('savings.overview') }}" class="{% if request.blueprint == 'savings' %}active{% endif %}">Savings</a></li>
+
+                <li><span class="sidebar-section">Config</span></li>
+                <li><a href="{{ url_for('categories.manage') }}" class="{% if request.blueprint == 'categories' %}active{% endif %}">Categories</a></li>
+                <li><a href="{{ url_for('settings.index') }}" class="{% if request.blueprint == 'settings' %}active{% endif %}">Settings</a></li>
+            </ul>
+        </nav>
+
+        <main class="main-content">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                    <div class="flash flash-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</body>
+</html>

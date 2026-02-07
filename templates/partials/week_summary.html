@@ -1,0 +1,27 @@
+<div class="week-card {% if week['status'] == 'closed' %}closed{% endif %}" id="week-{{ week['id'] }}">
+    <div class="week-card-header">
+        <span class="week-card-title">
+            <a href="{{ url_for('weeks.detail', week_id=week['id']) }}">Week {{ week['week_number'] }}</a>
+        </span>
+        <span class="badge badge-{{ week['status'] }}">{{ week['status'] }}</span>
+    </div>
+    <div class="week-dates">{{ week['start_date'] }} &ndash; {{ week['end_date'] }} ({{ week['num_days'] }}d)</div>
+    <div class="week-stats">
+        <div>
+            <div class="week-stat-label">Budget</div>
+            <div>${{ "%.2f"|format(week['budget_amount'] / 100) }}</div>
+        </div>
+        <div>
+            <div class="week-stat-label">Actual</div>
+            <div>${{ "%.2f"|format(week['actual_amount'] / 100) }}</div>
+        </div>
+        {% if week['status'] == 'closed' %}
+        <div>
+            <div class="week-stat-label">Surplus/Deficit</div>
+            <div class="{% if week['surplus_deficit'] >= 0 %}surplus{% else %}deficit{% endif %}">
+                {% if week['surplus_deficit'] >= 0 %}+{% endif %}${{ "%.2f"|format(week['surplus_deficit'] / 100) }}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>

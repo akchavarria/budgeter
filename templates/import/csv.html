@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}CSV Import - Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>CSV Import</h1>
+</div>
+
+<div class="card mb-2">
+    <div class="card-header">Upload Bank Statement</div>
+    <div class="card-body">
+        <form method="post" enctype="multipart/form-data" action="{{ url_for('csv_import.upload') }}">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="csv_file">CSV File</label>
+                    <input type="file" id="csv_file" name="csv_file" class="form-control" accept=".csv" required>
+                </div>
+                <div class="form-group">
+                    <label for="account_label">Account Label</label>
+                    <input type="text" id="account_label" name="account_label" class="form-control"
+                           placeholder="e.g., Chase Checking" list="account_labels">
+                    <datalist id="account_labels">
+                        {% for m in mappings %}
+                        <option value="{{ m['account_label'] }}">
+                        {% endfor %}
+                    </datalist>
+                </div>
+            </div>
+            <p class="text-muted mb-1">
+                The system will try to auto-detect column mappings. If you've imported from this account before,
+                the saved mapping will be used.
+            </p>
+            <button type="submit" class="btn btn-primary">Upload &amp; Import</button>
+        </form>
+    </div>
+</div>
+
+{% if mappings %}
+<div class="card">
+    <div class="card-header">Saved Column Mappings</div>
+    <div class="card-body">
+        <table>
+            <thead>
+                <tr>
+                    <th>Account</th>
+                    <th>Date Column</th>
+                    <th>Description Column</th>
+                    <th>Amount Column</th>
+                    <th>Date Format</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in mappings %}
+                <tr>
+                    <td>{{ m['account_label'] }}</td>
+                    <td>{{ m['date_column'] }}</td>
+                    <td>{{ m['description_column'] }}</td>
+                    <td>{{ m['amount_column'] }}</td>
+                    <td class="text-muted">{{ m['date_format'] }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

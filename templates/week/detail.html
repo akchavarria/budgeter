@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Week {{ week['week_number'] }} - Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>
+        <a href="{{ url_for('months.detail', month_id=month['id']) }}">{{ month['month'] }}</a>
+        &rsaquo; Week {{ week['week_number'] }}
+    </h1>
+    <div class="d-flex gap-1">
+        {% if week['status'] == 'open' %}
+            <a href="{{ url_for('transactions.add') }}?week_id={{ week['id'] }}" class="btn btn-primary">Add Transaction</a>
+            <form method="post" action="{{ url_for('weeks.close_week', week_id=week['id']) }}" style="display:inline">
+                <button type="submit" class="btn btn-success"
+                        onclick="return confirm('Close this week? This will calculate the surplus/deficit.')">
+                    Close Week
+                </button>
+            </form>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Week Summary -->
+<div class="pot-bar mb-2">
+    <div class="pot-item">
+        <div class="pot-label">Period</div>
+        <div class="pot-value neutral" style="font-size: 1rem;">{{ week['start_date'] }} &ndash; {{ week['end_date'] }}</div>
+    </div>
+    <div class="pot-item">
+        <div class="pot-label">Days</div>
+        <div class="pot-value neutral">{{ week['num_days'] }}</div>
+    </div>
+    <div class="pot-item">
+        <div class="pot-label">Budget</div>
+        <div class="pot-value neutral">${{ "%.2f"|format(week['budget_amount'] / 100) }}</div>
+    </div>
+    <div class="pot-item">
+        <div class="pot-label">Actual</div>
+        <div class="pot-value neutral">${{ "%.2f"|format(week['actual_amount'] / 100) }}</div>
+    </div>
+    <div class="pot-item">
+        <div class="pot-label">Status</div>
+        <div class="pot-value neutral"><span class="badge badge-{{ week['status'] }}">{{ week['status'] }}</span></div>
+    </div>
+    {% if week['status'] == 'closed' %}
+    <div class="pot-item">
+        <div class="pot-label">Surplus/Deficit</div>
+        <div class="pot-value {% if week['surplus_deficit'] >= 0 %}surplus{% else %}deficit{% endif %}">
+            {% if week['surplus_deficit'] >= 0 %}+{% endif %}${{ "%.2f"|format(week['surplus_deficit'] / 100) }}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<div class="grid-2">
+    <!-- Transactions -->
+    <div class="card">
+        <div class="card-header">
+            Transactions
+            {% if week['status'] == 'open' %}
+                <a href="{{ url_for('transactions.add') }}" class="btn btn-sm btn-outline">Add</a>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            {% if transactions %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th class="text-right">Amount</th>
+                            <th>Owner</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for txn in transactions %}
+                        <tr>
+                            <td>{{ txn['date'] }}</td>
+                            <td>
+                                <a href="{{ url_for('transactions.edit', txn_id=txn['id']) }}">{{ txn['description'] }}</a>
+                            </td>
+                            <td class="text-muted">{{ txn['category_name'] or 'Uncategorized' }}</td>
+                            <td class="text-right amount">${{ "%.2f"|format(txn['amount'] / 100) }}</td>
+                            <td><span class="badge badge-active">{{ txn['budget_owner'] }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <p>No transactions this week.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Expected Bills -->
+    <div class="card">
+        <div class="card-header">Expected Bills</div>
+        <div class="card-body">
+            {% if expected_bills %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Bill</th>
+                        <th>Due</th>
+                        <th class="text-right">Expected</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for bill in expected_bills %}
+                    <tr>
+                        <td>{{ bill['bill_name'] }}</td>
+                        <td>{{ bill['expected_date'] }}</td>
+                        <td class="text-right amount">${{ "%.2f"|format(bill['expected_amount'] / 100) }}</td>
+                        <td><span class="badge badge-{{ bill['status'] }}">{{ bill['status'] }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="text-muted">No expected bills this week.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

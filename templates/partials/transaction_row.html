@@ -1,0 +1,12 @@
+<tr id="txn-{{ txn['id'] }}">
+    <td>{{ txn['date'] }}</td>
+    <td>
+        <a href="{{ url_for('transactions.edit', txn_id=txn['id']) }}">{{ txn['description'] }}</a>
+    </td>
+    <td class="text-muted">{{ txn['category_name'] or 'Uncategorized' }}</td>
+    <td class="text-right amount">${{ "%.2f"|format(txn['amount'] / 100) }}</td>
+    <td><span class="badge badge-active">{{ txn['budget_owner'] }}</span></td>
+    <td>
+        <a href="{{ url_for('transactions.edit', txn_id=txn['id']) }}" class="btn btn-sm btn-outline">Edit</a>
+    </td>
+</tr>

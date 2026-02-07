@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Dashboard</h1>
+    {% if not current_month %}
+        <a href="{{ url_for('months.setup') }}" class="btn btn-primary">Set Up a Month</a>
+    {% endif %}
+</div>
+
+<!-- Pot Display -->
+<div class="pot-bar">
+    <div class="pot-item">
+        <div class="pot-label">Monthly Pot</div>
+        <div class="pot-value {% if monthly_pot > 0 %}surplus{% elif monthly_pot < 0 %}deficit{% else %}neutral{% endif %}">
+            {% if monthly_pot >= 0 %}+{% endif %}${{ "%.2f"|format(monthly_pot / 100) }}
+        </div>
+    </div>
+    <div class="pot-item">
+        <div class="pot-label">Cumulative Pot</div>
+        <div class="pot-value {% if cumulative_pot > 0 %}surplus{% elif cumulative_pot < 0 %}deficit{% else %}neutral{% endif %}">
+            {% if cumulative_pot >= 0 %}+{% endif %}${{ "%.2f"|format(cumulative_pot / 100) }}
+        </div>
+    </div>
+    {% if current_month %}
+    <div class="pot-item">
+        <div class="pot-label">Month</div>
+        <div class="pot-value neutral">{{ current_month['month'] }}</div>
+    </div>
+    <div class="pot-item">
+        <div class="pot-label">Status</div>
+        <div class="pot-value neutral">
+            <span class="badge badge-{{ current_month['status'] }}">{{ current_month['status'] }}</span>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% if current_month %}
+<div class="grid-2">
+    <!-- Weeks Overview -->
+    <div>
+        <div class="card">
+            <div class="card-header">
+                Weeks
+                <a href="{{ url_for('months.detail', month_id=current_month['id']) }}" class="btn btn-sm btn-outline">View Month</a>
+            </div>
+            <div class="card-body">
+                {% for week in weeks %}
+                <div class="week-card {% if week['status'] == 'closed' %}closed{% elif loop.first or (weeks | selectattr('status', 'eq', 'open') | list)[0]['id'] == week['id'] %}current{% endif %} mb-1">
+                    <div class="week-card-header">
+                        <span class="week-card-title">
+                            <a href="{{ url_for('weeks.detail', week_id=week['id']) }}">Week {{ week['week_number'] }}</a>
+                        </span>
+                        <span class="badge badge-{{ week['status'] }}">{{ week['status'] }}</span>
+                    </div>
+                    <div class="week-dates">{{ week['start_date'] }} &ndash; {{ week['end_date'] }} ({{ week['num_days'] }}d)</div>
+                    <div class="week-stats">
+                        <div>
+                            <div class="week-stat-label">Budget</div>
+                            <div>${{ "%.2f"|format(week['budget_amount'] / 100) }}</div>
+                        </div>
+                        <div>
+                            <div class="week-stat-label">Actual</div>
+                            <div>${{ "%.2f"|format(week['actual_amount'] / 100) }}</div>
+                        </div>
+                        {% if week['status'] == 'closed' %}
+                        <div>
+                            <div class="week-stat-label">Surplus/Deficit</div>
+                            <div class="{% if week['surplus_deficit'] >= 0 %}surplus{% else %}deficit{% endif %}">
+                                {% if week['surplus_deficit'] >= 0 %}+{% endif %}${{ "%.2f"|format(week['surplus_deficit'] / 100) }}
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+
+                {% if not weeks %}
+                <div class="empty-state">
+                    <h3>No weeks generated yet</h3>
+                    <p>Set up the month to generate weekly periods.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div>
+        <!-- Upcoming Bills -->
+        <div class="card mb-2">
+            <div class="card-header">
+                Upcoming Bills
+                <a href="{{ url_for('bills.expected', month_id=current_month['id']) }}" class="btn btn-sm btn-outline">View All</a>
+            </div>
+            <div class="card-body">
+                {% if upcoming_bills %}
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Bill</th>
+                            <th class="text-right">Amount</th>
+                            <th>Due</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for bill in upcoming_bills %}
+                        <tr>
+                            <td>{{ bill['bill_name'] }}</td>
+                            <td class="text-right amount">${{ "%.2f"|format(bill['expected_amount'] / 100) }}</td>
+                            <td>{{ bill['expected_date'] }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-muted">No pending bills.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Savings Summary -->
+        <div class="card">
+            <div class="card-header">
+                Savings
+                <a href="{{ url_for('savings.overview') }}" class="btn btn-sm btn-outline">View All</a>
+            </div>
+            <div class="card-body">
+                {% if savings %}
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Bucket</th>
+                            <th class="text-right">Balance</th>
+                            <th class="text-right">Target</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for bucket in savings %}
+                        <tr>
+                            <td><a href="{{ url_for('savings.bucket_detail', bucket_id=bucket['id']) }}">{{ bucket['name'] }}</a></td>
+                            <td class="text-right amount">${{ "%.2f"|format(bucket['balance'] / 100) }}</td>
+                            <td class="text-right text-muted">
+                                {% if bucket['target_amount'] %}
+                                    ${{ "%.2f"|format(bucket['target_amount'] / 100) }}
+                                {% else %}
+                                    &mdash;
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="text-muted">No savings buckets set up.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="empty-state">
+    <h3>Welcome to Budget Tracker</h3>
+    <p>Get started by setting up your first budget month.</p>
+    <a href="{{ url_for('months.setup') }}" class="btn btn-primary mt-2">Set Up a Month</a>
+</div>
+{% endif %}
+{% endblock %}

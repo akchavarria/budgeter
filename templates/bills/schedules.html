@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Bill Schedules - Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Bill Schedules</h1>
+    <a href="{{ url_for('bills.expected') }}" class="btn btn-outline">View Expected Bills</a>
+</div>
+
+<!-- Add Bill Form -->
+<div class="card mb-2" x-data="{ open: {{ 'true' if adding is defined else 'false' }} }">
+    <div class="card-header" @click="open = !open" style="cursor: pointer">
+        Add New Bill Schedule
+        <span x-text="open ? '−' : '+'"></span>
+    </div>
+    <div class="card-body" x-show="open" x-cloak>
+        <form method="post" action="{{ url_for('bills.add_schedule') }}">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="name">Bill Name</label>
+                    <input type="text" id="name" name="name" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="amount">Amount ($)</label>
+                    <input type="number" id="amount" name="amount" class="form-control" step="0.01" min="0" required>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="cadence">Cadence</label>
+                    <select id="cadence" name="cadence" class="form-control">
+                        <option value="monthly">Monthly</option>
+                        <option value="weekly">Weekly</option>
+                        <option value="biweekly">Biweekly</option>
+                        <option value="quarterly">Quarterly</option>
+                        <option value="annual">Annual</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="day_of_month">Day of Month</label>
+                    <input type="number" id="day_of_month" name="day_of_month" class="form-control" min="1" max="31">
+                </div>
+                <div class="form-group">
+                    <label for="budget_owner">Owner</label>
+                    <select id="budget_owner" name="budget_owner" class="form-control">
+                        <option value="joint">Joint</option>
+                        <option value="personal">Personal</option>
+                        <option value="partner">Partner</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="description_pattern">Description Pattern (for matching bank transactions)</label>
+                <input type="text" id="description_pattern" name="description_pattern" class="form-control"
+                       placeholder="e.g., ELECTRIC COMPANY">
+            </div>
+            <button type="submit" class="btn btn-primary">Add Bill Schedule</button>
+        </form>
+    </div>
+</div>
+
+<!-- Bill List -->
+<div class="card">
+    <div class="card-body">
+        {% if bills %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th class="text-right">Amount</th>
+                        <th>Cadence</th>
+                        <th>Day</th>
+                        <th>Category</th>
+                        <th>Owner</th>
+                        <th>Pattern</th>
+                        <th>Active</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for bill in bills %}
+                    <tr>
+                        <td>{{ bill['name'] }}</td>
+                        <td class="text-right amount">${{ "%.2f"|format(bill['amount'] / 100) }}</td>
+                        <td>{{ bill['cadence'] }}</td>
+                        <td>{{ bill['day_of_month'] or bill['day_of_week'] or '—' }}</td>
+                        <td class="text-muted">{{ bill['category_name'] or '—' }}</td>
+                        <td><span class="badge badge-active">{{ bill['budget_owner'] }}</span></td>
+                        <td class="text-muted">{{ bill['description_pattern'] or '—' }}</td>
+                        <td>{% if bill['is_active'] %}Yes{% else %}No{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <h3>No bill schedules</h3>
+            <p>Add recurring bills to auto-generate expected bills each month.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

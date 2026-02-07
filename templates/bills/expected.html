@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Expected Bills - Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Expected Bills{% if month %} - {{ month['month'] }}{% endif %}</h1>
+    <a href="{{ url_for('bills.schedules') }}" class="btn btn-outline">Manage Schedules</a>
+</div>
+
+<!-- Month Selector -->
+<div class="card mb-2">
+    <div class="card-body">
+        <form method="get" class="form-inline">
+            <div class="form-group">
+                <label>Month</label>
+                <select name="month_id" class="form-control" onchange="this.form.submit()">
+                    <option value="">-- Select Month --</option>
+                    {% for m in months %}
+                    <option value="{{ m['id'] }}" {% if month and month['id'] == m['id'] %}selected{% endif %}>
+                        {{ m['month'] }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if bills %}
+<div class="card">
+    <div class="card-body">
+        <table>
+            <thead>
+                <tr>
+                    <th>Bill</th>
+                    <th>Expected Date</th>
+                    <th class="text-right">Expected Amount</th>
+                    <th class="text-right">Actual Amount</th>
+                    <th>Owner</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for bill in bills %}
+                <tr>
+                    <td>{{ bill['bill_name'] }}</td>
+                    <td>{{ bill['expected_date'] }}</td>
+                    <td class="text-right amount">${{ "%.2f"|format(bill['expected_amount'] / 100) }}</td>
+                    <td class="text-right amount">
+                        {% if bill['actual_amount'] %}
+                            ${{ "%.2f"|format(bill['actual_amount'] / 100) }}
+                        {% else %}
+                            &mdash;
+                        {% endif %}
+                    </td>
+                    <td><span class="badge badge-active">{{ bill['budget_owner'] }}</span></td>
+                    <td><span class="badge badge-{{ bill['status'] }}">{{ bill['status'] }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% elif month %}
+<div class="empty-state">
+    <h3>No expected bills for {{ month['month'] }}</h3>
+    <p>Expected bills are generated from active bill schedules during month setup.</p>
+</div>
+{% else %}
+<div class="empty-state">
+    <h3>Select a month to view expected bills</h3>
+</div>
+{% endif %}
+{% endblock %}

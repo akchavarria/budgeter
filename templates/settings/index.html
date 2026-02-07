@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Settings - Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Settings</h1>
+</div>
+
+<!-- Income Sources -->
+<div class="card mb-2">
+    <div class="card-header">Income Sources</div>
+    <div class="card-body">
+        <form method="post" action="{{ url_for('settings.add_income_source') }}" class="form-inline mb-2">
+            <div class="form-group">
+                <input type="text" name="name" class="form-control" placeholder="Source name" required>
+            </div>
+            <div class="form-group">
+                <select name="owner" class="form-control">
+                    <option value="me">Me</option>
+                    <option value="partner">Partner</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <button type="submit" class="btn btn-primary btn-sm">Add Source</button>
+            </div>
+        </form>
+
+        {% if sources %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Owner</th>
+                    <th>Active</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in sources %}
+                <tr>
+                    <td>{{ s['name'] }}</td>
+                    <td>{{ s['owner'] }}</td>
+                    <td>{% if s['is_active'] %}Yes{% else %}No{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Income History -->
+<div class="card mb-2">
+    <div class="card-header">Income History</div>
+    <div class="card-body">
+        {% if sources %}
+        <form method="post" action="{{ url_for('settings.add_income_history') }}" class="form-inline mb-2">
+            <div class="form-group">
+                <select name="source_id" class="form-control" required>
+                    {% for s in sources %}
+                    <option value="{{ s['id'] }}">{{ s['name'] }} ({{ s['owner'] }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <input type="month" name="month" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <input type="number" name="gross_amount" class="form-control" step="0.01" placeholder="Gross $" required>
+            </div>
+            <div class="form-group">
+                <input type="number" name="net_amount" class="form-control" step="0.01" placeholder="Net $ (optional)">
+            </div>
+            <div class="form-group">
+                <button type="submit" class="btn btn-primary btn-sm">Record</button>
+            </div>
+        </form>
+        {% endif %}
+
+        {% if history %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Month</th>
+                    <th>Source</th>
+                    <th>Owner</th>
+                    <th class="text-right">Gross</th>
+                    <th class="text-right">Net</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in history %}
+                <tr>
+                    <td>{{ h['month'] }}</td>
+                    <td>{{ h['source_name'] }}</td>
+                    <td>{{ h['owner'] }}</td>
+                    <td class="text-right">${{ "%.2f"|format(h['gross_amount'] / 100) }}</td>
+                    <td class="text-right">
+                        {% if h['net_amount'] %}${{ "%.2f"|format(h['net_amount'] / 100) }}{% else %}&mdash;{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Income Projections -->
+<div class="card">
+    <div class="card-header">Income Projections</div>
+    <div class="card-body">
+        {% if sources %}
+        <form method="post" action="{{ url_for('settings.add_income_projection') }}" class="form-inline mb-2">
+            <div class="form-group">
+                <select name="source_id" class="form-control" required>
+                    {% for s in sources %}
+                    <option value="{{ s['id'] }}">{{ s['name'] }} ({{ s['owner'] }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <input type="month" name="month" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <input type="number" name="gross_amount" class="form-control" step="0.01" placeholder="Gross $" required>
+            </div>
+            <div class="form-group">
+                <input type="number" name="net_amount" class="form-control" step="0.01" placeholder="Net $ (optional)">
+            </div>
+            <div class="form-group">
+                <button type="submit" class="btn btn-primary btn-sm">Save Projection</button>
+            </div>
+        </form>
+        {% endif %}
+
+        {% if projections %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Month</th>
+                    <th>Source</th>
+                    <th>Owner</th>
+                    <th class="text-right">Gross</th>
+                    <th class="text-right">Net</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in projections %}
+                <tr>
+                    <td>{{ p['month'] }}</td>
+                    <td>{{ p['source_name'] }}</td>
+                    <td>{{ p['owner'] }}</td>
+                    <td class="text-right">${{ "%.2f"|format(p['gross_amount'] / 100) }}</td>
+                    <td class="text-right">
+                        {% if p['net_amount'] %}${{ "%.2f"|format(p['net_amount'] / 100) }}{% else %}&mdash;{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

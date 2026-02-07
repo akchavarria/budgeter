@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Set Up Month - Budget Tracker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Set Up New Month</h1>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <form method="post" action="{{ url_for('months.setup') }}">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="month">Month</label>
+                    <input type="month" id="month" name="month" class="form-control" required>
+                </div>
+            </div>
+
+            <p class="text-muted mb-2">
+                This will create weekly periods and generate expected bills from your active bill schedules.
+                You can edit the budget amounts and details after creation.
+            </p>
+
+            <button type="submit" class="btn btn-primary">Create Month</button>
+            <a href="{{ url_for('dashboard.index') }}" class="btn btn-outline">Cancel</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+<div class="pot-bar" id="pot-display">
+    <div class="pot-item">
+        <div class="pot-label">Monthly Pot</div>
+        <div class="pot-value {% if monthly_pot > 0 %}surplus{% elif monthly_pot < 0 %}deficit{% else %}neutral{% endif %}">
+            {% if monthly_pot >= 0 %}+{% endif %}${{ "%.2f"|format(monthly_pot / 100) }}
+        </div>
+    </div>
+    <div class="pot-item">
+        <div class="pot-label">Cumulative Pot</div>
+        <div class="pot-value {% if cumulative_pot > 0 %}surplus{% elif cumulative_pot < 0 %}deficit{% else %}neutral{% endif %}">
+            {% if cumulative_pot >= 0 %}+{% endif %}${{ "%.2f"|format(cumulative_pot / 100) }}
+        </div>
+    </div>
+</div>
