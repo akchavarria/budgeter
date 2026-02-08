@@ -12,7 +12,9 @@
             <div class="form-row">
                 <div class="form-group">
                     <label for="month">Month</label>
-                    <input type="month" id="month" name="month" class="form-control" required>
+                    <input type="month" id="month" name="month" class="form-control" required
+                           pattern="\d{4}-(0[1-9]|1[0-2])" placeholder="YYYY-MM"
+                           title="Enter a month in YYYY-MM format">
                 </div>
             </div>
 

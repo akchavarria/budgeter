@@ -7,7 +7,7 @@ Single-user household budget tracker. Replaces a multi-sheet Google Sheets workf
 ```bash
 cd budget-tracker
 python3 app.py
-# Open http://localhost:5000
+# Open http://127.0.0.1:5000
 ```
 
 The database is auto-created on first run at `data/budget.db`.

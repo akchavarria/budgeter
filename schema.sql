@@ -20,15 +20,16 @@ CREATE TABLE IF NOT EXISTS income_source (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Actual monthly gross income per source
+-- Actual income per source per pay date
 CREATE TABLE IF NOT EXISTS income_history (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_id INTEGER NOT NULL REFERENCES income_source(id),
-    month TEXT NOT NULL,  -- YYYY-MM
+    month TEXT NOT NULL,  -- YYYY-MM (derived from pay_date for grouping)
+    pay_date TEXT,  -- YYYY-MM-DD (specific pay date)
     gross_amount INTEGER NOT NULL,  -- cents
     net_amount INTEGER,  -- cents, nullable
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE(source_id, month)
+    UNIQUE(source_id, pay_date)
 );
 
 -- 12-month forward projections per source
@@ -91,9 +92,12 @@ CREATE TABLE IF NOT EXISTS bill_schedule (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     amount INTEGER NOT NULL,  -- cents
-    cadence TEXT NOT NULL CHECK (cadence IN ('monthly', 'weekly', 'biweekly', 'quarterly', 'annual')),
-    day_of_month INTEGER,  -- for monthly/quarterly/annual bills
-    day_of_week INTEGER,  -- 0=Sun..6=Sat, for weekly/biweekly
+    cadence TEXT NOT NULL CHECK (cadence IN ('monthly', 'weekly', 'annual')),
+    day_of_month INTEGER,  -- legacy, use anchor_date instead
+    day_of_week INTEGER,  -- legacy, use anchor_date instead
+    every_n INTEGER NOT NULL DEFAULT 1,  -- every N periods (e.g. every_n=3 for quarterly)
+    anchor_date TEXT,  -- YYYY-MM-DD reference date for scheduling
+    pct_increase REAL,  -- expected annual % increase (optional)
     category_id INTEGER REFERENCES category(id),
     budget_owner TEXT NOT NULL DEFAULT 'joint' CHECK (budget_owner IN ('joint', 'personal', 'partner')),
     is_active INTEGER NOT NULL DEFAULT 1,
@@ -186,6 +190,24 @@ CREATE TABLE IF NOT EXISTS category_rule (
     is_regex INTEGER NOT NULL DEFAULT 0,
     priority INTEGER NOT NULL DEFAULT 0,  -- higher = checked first
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Budget line items for the budget builder
+CREATE TABLE IF NOT EXISTS budget_line_item (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    daily_rate INTEGER NOT NULL DEFAULT 0,  -- cents per day
+    category_id INTEGER REFERENCES category(id),
+    budget_owner TEXT NOT NULL DEFAULT 'joint' CHECK (budget_owner IN ('joint', 'personal', 'partner')),
+    is_active INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+-- Migration tracking
+CREATE TABLE IF NOT EXISTS schema_migration (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    applied_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 -- Indexes for common queries

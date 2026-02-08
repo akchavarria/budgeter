@@ -1,3 +1,4 @@
+import importlib
 import os
 import sqlite3
 
@@ -107,6 +108,64 @@ def seed_categories(db):
                    VALUES (?, ?)''',
                 (granular_name, major_id),
             )
+
+
+def run_migrations(db):
+    """Run unapplied migrations from the migrations/ directory.
+
+    On fresh databases (from schema.sql), all tables already exist with new columns,
+    so migrations are marked as applied without running.
+    """
+    # Check if this is an initialized database (has tables)
+    tables = db.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    ).fetchall()
+    table_names = {t['name'] for t in tables}
+    if not table_names or 'bill_schedule' not in table_names:
+        # Empty or uninitialized DB - nothing to migrate
+        return
+
+    # Create tracking table if it doesn't exist
+    db.execute('''
+        CREATE TABLE IF NOT EXISTS schema_migration (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE,
+            applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+    ''')
+    db.commit()
+
+    # Find migration files
+    migrations_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'migrations')
+    if not os.path.isdir(migrations_dir):
+        return
+
+    applied = {row['name'] for row in
+               db.execute('SELECT name FROM schema_migration').fetchall()}
+
+    migration_files = sorted(
+        f for f in os.listdir(migrations_dir)
+        if f.endswith('.py') and f != '__init__.py'
+    )
+
+    # Check if this is a fresh DB (schema.sql already has new columns)
+    # by checking for a column that only exists in the new schema
+    col_check = db.execute("PRAGMA table_info(bill_schedule)").fetchall()
+    col_names = {c['name'] for c in col_check}
+    is_fresh = 'every_n' in col_names
+
+    for filename in migration_files:
+        name = filename[:-3]  # strip .py
+        if name in applied:
+            continue
+        if is_fresh:
+            # Fresh DB already has new schema - mark as applied without running
+            db.execute('INSERT INTO schema_migration (name) VALUES (?)', (name,))
+        else:
+            module = importlib.import_module(f'migrations.{name}')
+            module.up(db)
+            db.execute('INSERT INTO schema_migration (name) VALUES (?)', (name,))
+        db.commit()
 
 
 def init_app(app):

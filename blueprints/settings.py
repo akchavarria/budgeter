@@ -57,19 +57,20 @@ def add_income_source():
 
 @bp.route('/income-history/add', methods=['POST'])
 def add_income_history():
-    """Record actual income for a month."""
+    """Record actual income for a pay date."""
     db = get_db()
     source_id = request.form['source_id']
-    month = request.form['month']
+    pay_date = request.form['pay_date']  # YYYY-MM-DD
+    month = pay_date[:7]  # Derive YYYY-MM from pay_date
     gross = int(round(float(request.form['gross_amount']) * 100))
     net_str = request.form.get('net_amount', '').strip()
     net = int(round(float(net_str) * 100)) if net_str else None
 
     db.execute(
         '''INSERT OR REPLACE INTO income_history
-           (source_id, month, gross_amount, net_amount)
-           VALUES (?, ?, ?, ?)''',
-        (source_id, month, gross, net)
+           (source_id, month, pay_date, gross_amount, net_amount)
+           VALUES (?, ?, ?, ?, ?)''',
+        (source_id, month, pay_date, gross, net)
     )
     db.commit()
     flash('Income recorded.', 'success')

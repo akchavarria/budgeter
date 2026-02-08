@@ -20,11 +20,19 @@ def index():
     weeks = []
     monthly_pot = 0
     if current_month:
-        weeks = db.execute(
+        from services.week_close import calculate_actual
+        raw_weeks = db.execute(
             '''SELECT * FROM budget_week
                WHERE month_id = ? ORDER BY week_number''',
             (current_month['id'],)
         ).fetchall()
+        # For open weeks, compute live actual from transactions
+        weeks = []
+        for w in raw_weeks:
+            w = dict(w)
+            if w['status'] == 'open':
+                w['actual_amount'] = calculate_actual(db, w['id'])
+            weeks.append(w)
         # Monthly pot = sum of surplus/deficit from closed weeks
         row = db.execute(
             '''SELECT COALESCE(SUM(surplus_deficit), 0) as pot

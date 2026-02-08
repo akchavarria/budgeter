@@ -1,8 +1,12 @@
+import re
+
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 
 from db import get_db
 
 bp = Blueprint('months', __name__)
+
+MONTH_RE = re.compile(r'^\d{4}-(0[1-9]|1[0-2])$')
 
 
 @bp.route('/')
@@ -20,7 +24,11 @@ def setup():
     """Set up a new budget month."""
     db = get_db()
     if request.method == 'POST':
-        month = request.form['month']  # YYYY-MM
+        month = request.form['month'].strip()  # YYYY-MM
+
+        if not MONTH_RE.match(month):
+            flash('Invalid month format. Use YYYY-MM (e.g. 2026-04).', 'error')
+            return redirect(url_for('months.setup'))
 
         # Check if already exists
         existing = db.execute(
@@ -39,8 +47,10 @@ def setup():
 
         # Generate weeks and expected bills via service
         from services.month_setup import generate_weeks, generate_expected_bills
+        from services.budget_builder import recalculate_month_budgets
         generate_weeks(db, month_id, month)
         generate_expected_bills(db, month_id, month)
+        recalculate_month_budgets(db, month_id)
 
         db.commit()
         flash(f'Month {month} created successfully.', 'success')
@@ -60,11 +70,18 @@ def detail(month_id):
         flash('Month not found.', 'error')
         return redirect(url_for('months.list_months'))
 
-    weeks = db.execute(
+    from services.week_close import calculate_actual
+    raw_weeks = db.execute(
         '''SELECT * FROM budget_week
            WHERE month_id = ? ORDER BY week_number''',
         (month_id,)
     ).fetchall()
+    weeks = []
+    for w in raw_weeks:
+        w = dict(w)
+        if w['status'] == 'open':
+            w['actual_amount'] = calculate_actual(db, w['id'])
+        weeks.append(w)
 
     # Category spending breakdown for this month
     categories = db.execute(
@@ -83,6 +100,37 @@ def detail(month_id):
         'SELECT * FROM budget_month ORDER BY month DESC'
     ).fetchall()
 
+    # Expected bills for this month
+    expected_bills = db.execute(
+        '''SELECT eb.*, bs.name as bill_name
+           FROM expected_bill eb
+           JOIN bill_schedule bs ON eb.schedule_id = bs.id
+           WHERE eb.month_id = ?
+           ORDER BY eb.expected_date''',
+        (month_id,)
+    ).fetchall()
+
     return render_template('month/detail.html',
                            month=month, weeks=weeks,
-                           categories=categories, months=months)
+                           categories=categories, months=months,
+                           expected_bills=expected_bills)
+
+
+@bp.route('/<int:month_id>/regenerate-bills', methods=['POST'])
+def regenerate_bills(month_id):
+    """Regenerate expected bills for a month."""
+    db = get_db()
+    month = db.execute(
+        'SELECT * FROM budget_month WHERE id = ?', (month_id,)
+    ).fetchone()
+    if not month:
+        flash('Month not found.', 'error')
+        return redirect(url_for('months.list_months'))
+
+    from services.month_setup import regenerate_expected_bills
+    from services.budget_builder import recalculate_month_budgets
+    bills = regenerate_expected_bills(db, month_id, month['month'])
+    recalculate_month_budgets(db, month_id)
+    db.commit()
+    flash(f'Regenerated expected bills ({len(bills)} new).', 'success')
+    return redirect(url_for('months.detail', month_id=month_id))

@@ -16,6 +16,12 @@ def detail(week_id):
         flash('Week not found.', 'error')
         return redirect(url_for('dashboard.index'))
 
+    # For open weeks, compute live actual from transactions
+    week = dict(week)
+    if week['status'] == 'open':
+        from services.week_close import calculate_actual
+        week['actual_amount'] = calculate_actual(db, week['id'])
+
     month = db.execute(
         'SELECT * FROM budget_month WHERE id = ?', (week['month_id'],)
     ).fetchone()

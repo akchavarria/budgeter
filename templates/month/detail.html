@@ -4,7 +4,14 @@
 {% block content %}
 <div class="page-header">
     <h1>{% if month %}{{ month['month'] }}{% else %}Budget Months{% endif %}</h1>
-    <a href="{{ url_for('months.setup') }}" class="btn btn-primary">New Month</a>
+    <div class="d-flex gap-1">
+        {% if month %}
+        <form method="post" action="{{ url_for('budget_builder.recalculate', month_id=month['id']) }}" style="display:inline">
+            <button type="submit" class="btn btn-outline">Recalculate Budgets</button>
+        </form>
+        {% endif %}
+        <a href="{{ url_for('months.setup') }}" class="btn btn-primary">New Month</a>
+    </div>
 </div>
 
 {% if months %}
@@ -81,6 +88,45 @@
         <div class="empty-state">
             <p>No weeks generated for this month.</p>
         </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Expected Bills -->
+<div class="card mb-2">
+    <div class="card-header">
+        Expected Bills
+        <form method="post" action="{{ url_for('months.regenerate_bills', month_id=month['id']) }}" style="display:inline">
+            <button type="submit" class="btn btn-sm btn-outline"
+                    onclick="return confirm('Regenerate expected bills? Matched/skipped bills will be preserved.')">
+                Regenerate Bills
+            </button>
+        </form>
+    </div>
+    <div class="card-body">
+        {% if expected_bills %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Bill</th>
+                    <th>Due</th>
+                    <th class="text-right">Expected</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for bill in expected_bills %}
+                <tr>
+                    <td>{{ bill['bill_name'] }}</td>
+                    <td>{{ bill['expected_date'] }}</td>
+                    <td class="text-right amount">${{ "%.2f"|format(bill['expected_amount'] / 100) }}</td>
+                    <td><span class="badge badge-{{ bill['status'] }}">{{ bill['status'] }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="text-muted">No expected bills. Add bill schedules then click Regenerate Bills.</p>
         {% endif %}
     </div>
 </div>

@@ -4,6 +4,17 @@ Calculates actual spending, surplus/deficit, and updates the pot.
 """
 
 
+def calculate_actual(db, week_id):
+    """Calculate live actual spending for a week (sum of joint positive transactions)."""
+    row = db.execute(
+        '''SELECT COALESCE(SUM(amount), 0) as total
+           FROM "transaction"
+           WHERE week_id = ? AND budget_owner = 'joint' AND amount > 0''',
+        (week_id,)
+    ).fetchone()
+    return row['total']
+
+
 def close_week(db, week_id):
     """Close a week and calculate surplus/deficit.
 
@@ -18,14 +29,7 @@ def close_week(db, week_id):
     if week['status'] == 'closed':
         return {'error': 'Week is already closed.'}
 
-    # Sum all transactions for this week (positive amounts = expenses)
-    row = db.execute(
-        '''SELECT COALESCE(SUM(amount), 0) as total
-           FROM "transaction"
-           WHERE week_id = ? AND budget_owner = 'joint' AND amount > 0''',
-        (week_id,)
-    ).fetchone()
-    actual = row['total']
+    actual = calculate_actual(db, week_id)
 
     surplus_deficit = week['budget_amount'] - actual
 

@@ -5,6 +5,17 @@ from db import get_db
 bp = Blueprint('bills', __name__)
 
 
+def _get_categories(db):
+    """Get active categories for dropdown."""
+    return db.execute(
+        '''SELECT c.id, c.name, cm.name as major_name
+           FROM category c
+           JOIN category_major cm ON c.major_category_id = cm.id
+           WHERE c.is_active = 1
+           ORDER BY cm.sort_order, c.name'''
+    ).fetchall()
+
+
 @bp.route('/')
 def schedules():
     """Manage recurring bill schedules."""
@@ -16,7 +27,8 @@ def schedules():
            LEFT JOIN category_major cm ON c.major_category_id = cm.id
            ORDER BY bs.budget_owner, bs.name'''
     ).fetchall()
-    return render_template('bills/schedules.html', bills=bills)
+    categories = _get_categories(db)
+    return render_template('bills/schedules.html', bills=bills, categories=categories)
 
 
 @bp.route('/add', methods=['GET', 'POST'])
@@ -27,31 +39,27 @@ def add_schedule():
         name = request.form['name']
         amount = int(round(float(request.form['amount']) * 100))
         cadence = request.form['cadence']
-        day_of_month = request.form.get('day_of_month', type=int)
-        day_of_week = request.form.get('day_of_week', type=int)
+        anchor_date = request.form.get('anchor_date', '').strip() or None
+        every_n = request.form.get('every_n', 1, type=int) or 1
+        pct_increase_str = request.form.get('pct_increase', '').strip()
+        pct_increase = float(pct_increase_str) if pct_increase_str else None
         category_id = request.form.get('category_id', type=int)
         budget_owner = request.form.get('budget_owner', 'joint')
         description_pattern = request.form.get('description_pattern', '').strip() or None
 
         db.execute(
             '''INSERT INTO bill_schedule
-               (name, amount, cadence, day_of_month, day_of_week,
+               (name, amount, cadence, anchor_date, every_n, pct_increase,
                 category_id, budget_owner, description_pattern)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
-            (name, amount, cadence, day_of_month, day_of_week,
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+            (name, amount, cadence, anchor_date, every_n, pct_increase,
              category_id, budget_owner, description_pattern)
         )
         db.commit()
         flash(f'Bill schedule "{name}" created.', 'success')
         return redirect(url_for('bills.schedules'))
 
-    categories = db.execute(
-        '''SELECT c.id, c.name, cm.name as major_name
-           FROM category c
-           JOIN category_major cm ON c.major_category_id = cm.id
-           WHERE c.is_active = 1
-           ORDER BY cm.sort_order, c.name'''
-    ).fetchall()
+    categories = _get_categories(db)
     return render_template('bills/schedules.html', bills=[], categories=categories,
                            adding=True)
 
@@ -63,8 +71,10 @@ def edit_schedule(bill_id):
     name = request.form['name']
     amount = int(round(float(request.form['amount']) * 100))
     cadence = request.form['cadence']
-    day_of_month = request.form.get('day_of_month', type=int)
-    day_of_week = request.form.get('day_of_week', type=int)
+    anchor_date = request.form.get('anchor_date', '').strip() or None
+    every_n = request.form.get('every_n', 1, type=int) or 1
+    pct_increase_str = request.form.get('pct_increase', '').strip()
+    pct_increase = float(pct_increase_str) if pct_increase_str else None
     category_id = request.form.get('category_id', type=int)
     budget_owner = request.form.get('budget_owner', 'joint')
     description_pattern = request.form.get('description_pattern', '').strip() or None
@@ -72,10 +82,10 @@ def edit_schedule(bill_id):
 
     db.execute(
         '''UPDATE bill_schedule
-           SET name=?, amount=?, cadence=?, day_of_month=?, day_of_week=?,
+           SET name=?, amount=?, cadence=?, anchor_date=?, every_n=?, pct_increase=?,
                category_id=?, budget_owner=?, description_pattern=?, is_active=?
            WHERE id=?''',
-        (name, amount, cadence, day_of_month, day_of_week,
+        (name, amount, cadence, anchor_date, every_n, pct_increase,
          category_id, budget_owner, description_pattern, is_active, bill_id)
     )
     db.commit()

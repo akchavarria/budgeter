@@ -62,7 +62,7 @@
                 </select>
             </div>
             <div class="form-group">
-                <input type="month" name="month" class="form-control" required>
+                <input type="date" name="pay_date" class="form-control" placeholder="YYYY-MM-DD" required>
             </div>
             <div class="form-group">
                 <input type="number" name="gross_amount" class="form-control" step="0.01" placeholder="Gross $" required>
@@ -80,6 +80,7 @@
         <table>
             <thead>
                 <tr>
+                    <th>Pay Date</th>
                     <th>Month</th>
                     <th>Source</th>
                     <th>Owner</th>
@@ -90,7 +91,8 @@
             <tbody>
                 {% for h in history %}
                 <tr>
-                    <td>{{ h['month'] }}</td>
+                    <td>{{ h['pay_date'] or h['month'] }}</td>
+                    <td class="text-muted">{{ h['month'] }}</td>
                     <td>{{ h['source_name'] }}</td>
                     <td>{{ h['owner'] }}</td>
                     <td class="text-right">${{ "%.2f"|format(h['gross_amount'] / 100) }}</td>
@@ -119,7 +121,8 @@
                 </select>
             </div>
             <div class="form-group">
-                <input type="month" name="month" class="form-control" required>
+                <input type="month" name="month" class="form-control" required
+                       pattern="\d{4}-(0[1-9]|1[0-2])" placeholder="YYYY-MM">
             </div>
             <div class="form-group">
                 <input type="number" name="gross_amount" class="form-control" step="0.01" placeholder="Gross $" required>

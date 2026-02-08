@@ -23,6 +23,8 @@ def create_app(config=None):
     with app.app_context():
         if not os.path.exists(app.config['DATABASE']):
             db.init_db()
+        # Run any pending migrations (skips gracefully on fresh DBs)
+        db.run_migrations(db.get_db())
 
     # Register blueprints
     from blueprints.dashboard import bp as dashboard_bp
@@ -34,6 +36,7 @@ def create_app(config=None):
     from blueprints.savings import bp as savings_bp
     from blueprints.categories import bp as categories_bp
     from blueprints.settings import bp as settings_bp
+    from blueprints.budget_builder import bp as budget_builder_bp
 
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(months_bp, url_prefix='/months')
@@ -44,10 +47,11 @@ def create_app(config=None):
     app.register_blueprint(savings_bp, url_prefix='/savings')
     app.register_blueprint(categories_bp, url_prefix='/categories')
     app.register_blueprint(settings_bp, url_prefix='/settings')
+    app.register_blueprint(budget_builder_bp, url_prefix='/budget')
 
     return app
 
 
 if __name__ == '__main__':
     app = create_app()
-    app.run(debug=True, port=5000)
+    app.run(debug=True, port=5000, host='0.0.0.0')

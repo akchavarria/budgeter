@@ -22,6 +22,7 @@
                 <li><a href="{{ url_for('csv_import.upload') }}" class="{% if request.blueprint == 'csv_import' %}active{% endif %}">CSV Import</a></li>
 
                 <li><span class="sidebar-section">Planning</span></li>
+                <li><a href="{{ url_for('budget_builder.line_items') }}" class="{% if request.blueprint == 'budget_builder' %}active{% endif %}">Budget Builder</a></li>
                 <li><a href="{{ url_for('bills.schedules') }}" class="{% if request.blueprint == 'bills' %}active{% endif %}">Bill Schedules</a></li>
                 <li><a href="{{ url_for('savings.overview') }}" class="{% if request.blueprint == 'savings' %}active{% endif %}">Savings</a></li>
 

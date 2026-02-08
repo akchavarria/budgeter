@@ -10,22 +10,25 @@ def calculate_contribution(db, month_str):
     Uses 6-month rolling average of gross income for both partners.
     Returns dict with calculation details.
     """
-    # Get the 6 most recent income history entries for each owner
+    # Get the 6 most recent months of income for each owner
+    # SUM gross_amount per month to handle multiple pay dates in one month
     my_incomes = db.execute(
-        '''SELECT ih.gross_amount
+        '''SELECT SUM(ih.gross_amount) as gross_amount
            FROM income_history ih
            JOIN income_source ins ON ih.source_id = ins.id
            WHERE ins.owner = 'me' AND ih.month < ?
+           GROUP BY ih.month
            ORDER BY ih.month DESC
            LIMIT 6''',
         (month_str,)
     ).fetchall()
 
     partner_incomes = db.execute(
-        '''SELECT ih.gross_amount
+        '''SELECT SUM(ih.gross_amount) as gross_amount
            FROM income_history ih
            JOIN income_source ins ON ih.source_id = ins.id
            WHERE ins.owner = 'partner' AND ih.month < ?
+           GROUP BY ih.month
            ORDER BY ih.month DESC
            LIMIT 6''',
         (month_str,)

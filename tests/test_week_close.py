@@ -1,6 +1,6 @@
 """Tests for week close-out service."""
 
-from services.week_close import close_week
+from services.week_close import close_week, calculate_actual
 
 
 def test_close_week_with_surplus(db):
@@ -117,3 +117,78 @@ def test_close_already_closed_week(db):
     result = close_week(db, week_id)
 
     assert 'error' in result
+
+
+def test_calculate_actual_for_open_week(db):
+    """calculate_actual should return live spending total for open weeks."""
+    db.execute(
+        "INSERT INTO budget_month (month, total_budget, status) VALUES ('2026-04', 100000, 'active')"
+    )
+    month_id = db.execute('SELECT last_insert_rowid()').fetchone()[0]
+
+    db.execute(
+        '''INSERT INTO budget_week (month_id, week_number, start_date, end_date, num_days, budget_amount)
+           VALUES (?, 1, '2026-04-01', '2026-04-04', 4, 40000)''',
+        (month_id,)
+    )
+    week_id = db.execute('SELECT last_insert_rowid()').fetchone()[0]
+
+    # No transactions yet
+    assert calculate_actual(db, week_id) == 0
+
+    # Add a joint transaction
+    db.execute(
+        '''INSERT INTO "transaction" (date, description, amount, week_id, month_id, budget_owner)
+           VALUES ('2026-04-01', 'Groceries', 5000, ?, ?, 'joint')''',
+        (week_id, month_id)
+    )
+    db.commit()
+
+    assert calculate_actual(db, week_id) == 5000
+
+    # Add another transaction
+    db.execute(
+        '''INSERT INTO "transaction" (date, description, amount, week_id, month_id, budget_owner)
+           VALUES ('2026-04-02', 'Coffee', 500, ?, ?, 'joint')''',
+        (week_id, month_id)
+    )
+    db.commit()
+
+    assert calculate_actual(db, week_id) == 5500
+
+
+def test_calculate_actual_excludes_non_joint(db):
+    """calculate_actual should only sum joint positive transactions."""
+    db.execute(
+        "INSERT INTO budget_month (month, total_budget, status) VALUES ('2026-04', 100000, 'active')"
+    )
+    month_id = db.execute('SELECT last_insert_rowid()').fetchone()[0]
+
+    db.execute(
+        '''INSERT INTO budget_week (month_id, week_number, start_date, end_date, num_days, budget_amount)
+           VALUES (?, 1, '2026-04-01', '2026-04-04', 4, 40000)''',
+        (month_id,)
+    )
+    week_id = db.execute('SELECT last_insert_rowid()').fetchone()[0]
+
+    # Joint expense
+    db.execute(
+        '''INSERT INTO "transaction" (date, description, amount, week_id, month_id, budget_owner)
+           VALUES ('2026-04-01', 'Joint', 3000, ?, ?, 'joint')''',
+        (week_id, month_id)
+    )
+    # Partner expense (excluded)
+    db.execute(
+        '''INSERT INTO "transaction" (date, description, amount, week_id, month_id, budget_owner)
+           VALUES ('2026-04-01', 'Partner', 9000, ?, ?, 'partner')''',
+        (week_id, month_id)
+    )
+    # Negative amount / refund (excluded)
+    db.execute(
+        '''INSERT INTO "transaction" (date, description, amount, week_id, month_id, budget_owner)
+           VALUES ('2026-04-02', 'Refund', -1000, ?, ?, 'joint')''',
+        (week_id, month_id)
+    )
+    db.commit()
+
+    assert calculate_actual(db, week_id) == 3000

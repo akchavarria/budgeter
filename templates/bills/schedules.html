@@ -8,7 +8,7 @@
 </div>
 
 <!-- Add Bill Form -->
-<div class="card mb-2" x-data="{ open: {{ 'true' if adding is defined else 'false' }} }">
+<div class="card mb-2" x-data="{ open: {{ 'true' if adding is defined else 'false' }}, cadence: 'monthly' }">
     <div class="card-header" @click="open = !open" style="cursor: pointer">
         Add New Bill Schedule
         <span x-text="open ? '−' : '+'"></span>
@@ -28,18 +28,27 @@
             <div class="form-row">
                 <div class="form-group">
                     <label for="cadence">Cadence</label>
-                    <select id="cadence" name="cadence" class="form-control">
+                    <select id="cadence" name="cadence" class="form-control" x-model="cadence">
                         <option value="monthly">Monthly</option>
                         <option value="weekly">Weekly</option>
-                        <option value="biweekly">Biweekly</option>
-                        <option value="quarterly">Quarterly</option>
                         <option value="annual">Annual</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="day_of_month">Day of Month</label>
-                    <input type="number" id="day_of_month" name="day_of_month" class="form-control" min="1" max="31">
+                    <label for="anchor_date">Anchor Date</label>
+                    <input type="date" id="anchor_date" name="anchor_date" class="form-control">
+                    <small class="text-muted" x-show="cadence === 'monthly'">Day of month used for scheduling</small>
+                    <small class="text-muted" x-show="cadence === 'weekly'">Weekday and interval start date</small>
+                    <small class="text-muted" x-show="cadence === 'annual'">Month and day for annual bill</small>
                 </div>
+                <div class="form-group">
+                    <label for="every_n">Every N</label>
+                    <input type="number" id="every_n" name="every_n" class="form-control" value="1" min="1">
+                    <small class="text-muted" x-show="cadence === 'monthly'">e.g. 3 = quarterly</small>
+                    <small class="text-muted" x-show="cadence === 'weekly'">e.g. 2 = biweekly</small>
+                </div>
+            </div>
+            <div class="form-row">
                 <div class="form-group">
                     <label for="budget_owner">Owner</label>
                     <select id="budget_owner" name="budget_owner" class="form-control">
@@ -47,6 +56,19 @@
                         <option value="personal">Personal</option>
                         <option value="partner">Partner</option>
                     </select>
+                </div>
+                <div class="form-group">
+                    <label for="category_id">Category</label>
+                    <select id="category_id" name="category_id" class="form-control">
+                        <option value="">— None —</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat['id'] }}">{{ cat['major_name'] }} / {{ cat['name'] }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="pct_increase">% Increase (optional)</label>
+                    <input type="number" id="pct_increase" name="pct_increase" class="form-control" step="0.1" placeholder="e.g. 3.0">
                 </div>
             </div>
             <div class="form-group">
@@ -70,24 +92,127 @@
                         <th>Name</th>
                         <th class="text-right">Amount</th>
                         <th>Cadence</th>
-                        <th>Day</th>
+                        <th>Anchor Date</th>
+                        <th>Every N</th>
+                        <th>% Increase</th>
                         <th>Category</th>
                         <th>Owner</th>
                         <th>Pattern</th>
                         <th>Active</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for bill in bills %}
-                    <tr>
-                        <td>{{ bill['name'] }}</td>
-                        <td class="text-right amount">${{ "%.2f"|format(bill['amount'] / 100) }}</td>
-                        <td>{{ bill['cadence'] }}</td>
-                        <td>{{ bill['day_of_month'] or bill['day_of_week'] or '—' }}</td>
-                        <td class="text-muted">{{ bill['category_name'] or '—' }}</td>
-                        <td><span class="badge badge-active">{{ bill['budget_owner'] }}</span></td>
-                        <td class="text-muted">{{ bill['description_pattern'] or '—' }}</td>
-                        <td>{% if bill['is_active'] %}Yes{% else %}No{% endif %}</td>
+                    <tr x-data="{ editing: false }">
+                        <!-- Read-only view -->
+                        <template x-if="!editing">
+                            <td>{{ bill['name'] }}</td>
+                        </template>
+                        <template x-if="!editing">
+                            <td class="text-right amount">${{ "%.2f"|format(bill['amount'] / 100) }}</td>
+                        </template>
+                        <template x-if="!editing">
+                            <td>{{ bill['cadence'] }}</td>
+                        </template>
+                        <template x-if="!editing">
+                            <td>{{ bill['anchor_date'] or bill['day_of_month'] or bill['day_of_week'] or '—' }}</td>
+                        </template>
+                        <template x-if="!editing">
+                            <td>{{ bill['every_n'] or 1 }}</td>
+                        </template>
+                        <template x-if="!editing">
+                            <td>{{ "%.1f"|format(bill['pct_increase']) if bill['pct_increase'] else '—' }}</td>
+                        </template>
+                        <template x-if="!editing">
+                            <td class="text-muted">{{ bill['category_name'] or '—' }}</td>
+                        </template>
+                        <template x-if="!editing">
+                            <td><span class="badge badge-active">{{ bill['budget_owner'] }}</span></td>
+                        </template>
+                        <template x-if="!editing">
+                            <td class="text-muted">{{ bill['description_pattern'] or '—' }}</td>
+                        </template>
+                        <template x-if="!editing">
+                            <td>{% if bill['is_active'] %}Yes{% else %}No{% endif %}</td>
+                        </template>
+                        <template x-if="!editing">
+                            <td>
+                                <button class="btn btn-sm btn-outline" @click="editing = true">Edit</button>
+                                <form method="post" action="{{ url_for('bills.delete_schedule', bill_id=bill['id']) }}" style="display:inline">
+                                    <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this bill schedule?')">Del</button>
+                                </form>
+                            </td>
+                        </template>
+
+                        <!-- Edit view -->
+                        <template x-if="editing">
+                            <td colspan="11">
+                                <form method="post" action="{{ url_for('bills.edit_schedule', bill_id=bill['id']) }}" class="form-inline">
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label>Name</label>
+                                            <input type="text" name="name" class="form-control" value="{{ bill['name'] }}" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Amount ($)</label>
+                                            <input type="number" name="amount" class="form-control" step="0.01" value="{{ "%.2f"|format(bill['amount'] / 100) }}" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Cadence</label>
+                                            <select name="cadence" class="form-control">
+                                                <option value="monthly" {{ 'selected' if bill['cadence'] == 'monthly' }}>Monthly</option>
+                                                <option value="weekly" {{ 'selected' if bill['cadence'] == 'weekly' }}>Weekly</option>
+                                                <option value="annual" {{ 'selected' if bill['cadence'] == 'annual' }}>Annual</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Anchor Date</label>
+                                            <input type="date" name="anchor_date" class="form-control" value="{{ bill['anchor_date'] or '' }}">
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Every N</label>
+                                            <input type="number" name="every_n" class="form-control" value="{{ bill['every_n'] or 1 }}" min="1">
+                                        </div>
+                                    </div>
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label>Owner</label>
+                                            <select name="budget_owner" class="form-control">
+                                                <option value="joint" {{ 'selected' if bill['budget_owner'] == 'joint' }}>Joint</option>
+                                                <option value="personal" {{ 'selected' if bill['budget_owner'] == 'personal' }}>Personal</option>
+                                                <option value="partner" {{ 'selected' if bill['budget_owner'] == 'partner' }}>Partner</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Category</label>
+                                            <select name="category_id" class="form-control">
+                                                <option value="">— None —</option>
+                                                {% for cat in categories %}
+                                                <option value="{{ cat['id'] }}" {{ 'selected' if bill['category_id'] == cat['id'] }}>{{ cat['major_name'] }} / {{ cat['name'] }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label>% Increase</label>
+                                            <input type="number" name="pct_increase" class="form-control" step="0.1" value="{{ bill['pct_increase'] or '' }}">
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Pattern</label>
+                                            <input type="text" name="description_pattern" class="form-control" value="{{ bill['description_pattern'] or '' }}">
+                                        </div>
+                                        <div class="form-group">
+                                            <label>
+                                                <input type="checkbox" name="is_active" value="1" {{ 'checked' if bill['is_active'] }}>
+                                                Active
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                                    <button type="button" class="btn btn-sm btn-outline" @click="editing = false">Cancel</button>
+                                </form>
+                            </td>
+                        </template>
                     </tr>
                     {% endfor %}
                 </tbody>

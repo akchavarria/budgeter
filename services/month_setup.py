@@ -79,22 +79,14 @@ def generate_weeks(db, month_id, month_str):
 
 
 def generate_expected_bills(db, month_id, month_str):
-    """Generate expected bill entries from active bill schedules.
-
-    For monthly bills: one entry per month on the scheduled day.
-    For weekly/biweekly: entries on the appropriate days within the month.
-    For quarterly: only if this is a quarter month (Jan, Apr, Jul, Oct).
-    For annual: only if this is the scheduled month.
-    """
+    """Generate expected bill entries from active bill schedules."""
     year, month = map(int, month_str.split('-'))
     last_day_num = calendar.monthrange(year, month)[1]
 
-    # Get all active schedules
     schedules = db.execute(
         'SELECT * FROM bill_schedule WHERE is_active = 1'
     ).fetchall()
 
-    # Get weeks for this month to assign bills to weeks
     weeks = db.execute(
         '''SELECT * FROM budget_week WHERE month_id = ?
            ORDER BY start_date''',
@@ -103,9 +95,14 @@ def generate_expected_bills(db, month_id, month_str):
 
     bills_generated = []
     for schedule in schedules:
-        dates = _get_bill_dates(schedule, year, month, last_day_num)
+        if schedule['anchor_date']:
+            dates = _get_bill_dates(schedule, year, month, last_day_num)
+        else:
+            dates = _get_bill_dates_legacy(schedule, year, month, last_day_num)
+
+        expected_amount = _calculate_expected_amount(db, schedule)
+
         for bill_date in dates:
-            # Find which week this bill falls in
             week_id = None
             for week in weeks:
                 if week['start_date'] <= bill_date.isoformat() <= week['end_date']:
@@ -117,19 +114,145 @@ def generate_expected_bills(db, month_id, month_str):
                    (schedule_id, month_id, week_id, expected_date, expected_amount)
                    VALUES (?, ?, ?, ?, ?)''',
                 (schedule['id'], month_id, week_id,
-                 bill_date.isoformat(), schedule['amount'])
+                 bill_date.isoformat(), expected_amount)
             )
             bills_generated.append({
                 'schedule_id': schedule['id'],
                 'date': bill_date.isoformat(),
-                'amount': schedule['amount'],
+                'amount': expected_amount,
+            })
+
+    return bills_generated
+
+
+def regenerate_expected_bills(db, month_id, month_str):
+    """Regenerate expected bills, preserving matched/skipped ones.
+
+    - Deletes pending/overdue bills
+    - Re-generates from current active schedules
+    - Skips schedule+date combos that already have matched/skipped bills
+    """
+    # Get existing matched/skipped bills to preserve
+    preserved = db.execute(
+        '''SELECT schedule_id, expected_date FROM expected_bill
+           WHERE month_id = ? AND status IN ('matched', 'skipped')''',
+        (month_id,)
+    ).fetchall()
+    preserved_set = {(r['schedule_id'], r['expected_date']) for r in preserved}
+
+    # Delete pending/overdue bills
+    db.execute(
+        '''DELETE FROM expected_bill
+           WHERE month_id = ? AND status IN ('pending', 'overdue')''',
+        (month_id,)
+    )
+
+    year, month = map(int, month_str.split('-'))
+    last_day_num = calendar.monthrange(year, month)[1]
+
+    schedules = db.execute(
+        'SELECT * FROM bill_schedule WHERE is_active = 1'
+    ).fetchall()
+
+    weeks = db.execute(
+        '''SELECT * FROM budget_week WHERE month_id = ?
+           ORDER BY start_date''',
+        (month_id,)
+    ).fetchall()
+
+    bills_generated = []
+    for schedule in schedules:
+        if schedule['anchor_date']:
+            dates = _get_bill_dates(schedule, year, month, last_day_num)
+        else:
+            dates = _get_bill_dates_legacy(schedule, year, month, last_day_num)
+
+        expected_amount = _calculate_expected_amount(db, schedule)
+
+        for bill_date in dates:
+            # Skip if this combo already has a matched/skipped bill
+            if (schedule['id'], bill_date.isoformat()) in preserved_set:
+                continue
+
+            week_id = None
+            for week in weeks:
+                if week['start_date'] <= bill_date.isoformat() <= week['end_date']:
+                    week_id = week['id']
+                    break
+
+            db.execute(
+                '''INSERT INTO expected_bill
+                   (schedule_id, month_id, week_id, expected_date, expected_amount)
+                   VALUES (?, ?, ?, ?, ?)''',
+                (schedule['id'], month_id, week_id,
+                 bill_date.isoformat(), expected_amount)
+            )
+            bills_generated.append({
+                'schedule_id': schedule['id'],
+                'date': bill_date.isoformat(),
+                'amount': expected_amount,
             })
 
     return bills_generated
 
 
 def _get_bill_dates(schedule, year, month, last_day_num):
-    """Calculate the specific dates a bill should appear in a given month."""
+    """Calculate bill dates using anchor_date and every_n."""
+    dates = []
+    cadence = schedule['cadence']
+    every_n = schedule['every_n'] or 1
+    anchor = date.fromisoformat(schedule['anchor_date'])
+
+    if cadence == 'monthly':
+        # Check if (current_month - anchor_month) % every_n == 0
+        months_diff = (year - anchor.year) * 12 + (month - anchor.month)
+        if months_diff % every_n == 0:
+            day = min(anchor.day, last_day_num)
+            dates.append(date(year, month, day))
+
+    elif cadence == 'weekly':
+        # Use anchor_date weekday, generate every every_n * 7 days
+        first_of_month = date(year, month, 1)
+        last_of_month = date(year, month, last_day_num)
+
+        # Find how many intervals from anchor to start of month
+        days_from_anchor = (first_of_month - anchor).days
+        interval = every_n * 7
+
+        if days_from_anchor >= 0:
+            # Move forward from anchor in intervals to find first date >= first_of_month
+            remainder = days_from_anchor % interval
+            if remainder == 0:
+                current = first_of_month
+            else:
+                current = first_of_month + timedelta(days=interval - remainder)
+        else:
+            # Anchor is in the future; step back
+            remainder = (-days_from_anchor) % interval
+            if remainder == 0:
+                current = first_of_month
+            else:
+                current = first_of_month + timedelta(days=remainder)
+
+        while current <= last_of_month:
+            if current.month == month:
+                dates.append(current)
+            current += timedelta(days=interval)
+
+    elif cadence == 'annual':
+        # Only generate when month matches anchor month
+        if month == anchor.month:
+            # Check year interval
+            years_diff = year - anchor.year
+            if years_diff >= 0 and years_diff % every_n == 0:
+                day = min(anchor.day, last_day_num)
+                dates.append(date(year, month, day))
+
+    return dates
+
+
+def _get_bill_dates_legacy(schedule, year, month, last_day_num):
+    """Legacy date calculation for bills without anchor_date."""
     dates = []
     cadence = schedule['cadence']
 
@@ -138,38 +261,37 @@ def _get_bill_dates(schedule, year, month, last_day_num):
         dates.append(date(year, month, day))
 
     elif cadence == 'weekly':
-        # Every week on the specified day
         target_dow = schedule['day_of_week'] or 0  # 0=Sun
-        # Python weekday: Mon=0..Sun=6, we use Sun=0..Sat=6
-        py_dow = (target_dow + 1) % 7  # convert to Python weekday
-        first = date(year, month, 1)
-        # Find first occurrence
-        diff = (py_dow - first.weekday()) % 7
-        current = first + timedelta(days=diff)
-        while current.month == month:
-            dates.append(current)
-            current += timedelta(days=7)
-
-    elif cadence == 'biweekly':
-        target_dow = schedule['day_of_week'] or 0
         py_dow = (target_dow + 1) % 7
         first = date(year, month, 1)
         diff = (py_dow - first.weekday()) % 7
         current = first + timedelta(days=diff)
         while current.month == month:
             dates.append(current)
-            current += timedelta(days=14)
-
-    elif cadence == 'quarterly':
-        if month in (1, 4, 7, 10):
-            day = min(schedule['day_of_month'] or 1, last_day_num)
-            dates.append(date(year, month, day))
+            current += timedelta(days=7)
 
     elif cadence == 'annual':
-        # Only generate if this is the right month
-        # Use day_of_month to encode month (1-12) for annual bills
-        # For now, just generate on the specified day_of_month
         day = min(schedule['day_of_month'] or 1, last_day_num)
         dates.append(date(year, month, day))
 
     return dates
+
+
+def _calculate_expected_amount(db, schedule):
+    """Calculate expected bill amount, applying pct_increase if set."""
+    if not schedule['pct_increase']:
+        return schedule['amount']
+
+    # Find most recent matched transaction for this schedule
+    row = db.execute(
+        '''SELECT t.amount FROM "transaction" t
+           JOIN expected_bill eb ON t.expected_bill_id = eb.id
+           WHERE eb.schedule_id = ? AND eb.status = 'matched'
+           ORDER BY t.date DESC LIMIT 1''',
+        (schedule['id'],)
+    ).fetchone()
+
+    if row:
+        return int(abs(row['amount']) * (1 + schedule['pct_increase'] / 100))
+
+    return schedule['amount']
